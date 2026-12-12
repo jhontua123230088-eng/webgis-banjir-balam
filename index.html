@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Kerawanan Banjir Kota Bandar Lampung</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100vh; }
+    header {
+      background: #0f172a; color: #f8fafc; padding: 12px 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25); z-index: 1000;
+    }
+    header h1 { font-size: 1.15rem; font-weight: 600; }
+    header span { font-size: 0.85rem; color: #94a3b8; }
+    .btn-panel {
+      background: #2563eb; color: white; border: none; padding: 8px 14px;
+      border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-panel:hover { background: #1d4ed8; }
+    #map { flex: 1; width: 100%; position: relative; }
+
+    #info-panel {
+      position: absolute; top: 70px; left: 15px; width: 350px; max-height: calc(100vh - 95px);
+      background: #ffffff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+      z-index: 1000; overflow-y: auto; padding: 16px; font-size: 13px; color: #1e293b;
+    }
+    #info-panel.hidden { display: none; }
+    #info-panel h3 { font-size: 15px; margin-bottom: 10px; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+    .dl-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 10px; margin-bottom: 10px; }
+    .dl-card strong { display: block; font-size: 13.5px; color: #0f172a; margin-bottom: 2px; }
+    .dl-card p { font-size: 11.5px; color: #475569; margin-bottom: 8px; line-height: 1.4; }
+    .dl-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dl-btns a, .dl-btns button {
+      text-decoration: none; border: none; cursor: pointer; font-size: 11.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 4px; color: #fff;
+    }
+    .btn-geojson { background: #059669; }
+    .btn-shp { background: #2563eb; }
+    .btn-csv { background: #d97706; }
+
+    .meta-box {
+      background: #f1f5f9; border-left: 4px solid #0f172a; padding: 10px;
+      border-radius: 4px; font-size: 12px; line-height: 1.5; margin-top: 8px;
+    }
+    .meta-box ul { margin-left: 16px; margin-top: 4px; }
+
+    .legend {
+      background: white; padding: 12px 14px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2); line-height: 1.6; font-size: 13px; color: #1e293b;
+    }
+    .legend h4 { margin-bottom: 6px; font-size: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .legend i { width: 16px; height: 16px; float: left; margin-right: 8px; opacity: 0.85; border-radius: 3px; }
+    .legend-line { width: 16px; height: 3px; float: left; margin-right: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>WebGIS Peta Kerawanan Banjir — Kota Bandar Lampung</h1>
+      <span>Basis Data Spasial: PostGIS &amp; GeoServer (WFS/GeoJSON Cloud)</span>
+    </div>
+    <button class="btn-panel" onclick="togglePanel()">Unduh Data &amp; Metadata</button>
+  </header>
+
+  <div id="map"></div>
+
+  <div id="info-panel">
+    <h3>Unduh Layer Spasial</h3>
+
+    <div class="dl-card">
+      <strong>1. Zona Kerawanan Banjir (zona_banjir)</strong>
+      <p>Poligon klasifikasi tingkat kerawanan banjir (Rendah, Sedang, Tinggi).</p>
+      <div class="dl-btns">
+        <a class="btn-geojson" href="zona_banjir.geojson" download="zona_banjir.geojson">GeoJSON</a>
+        <button class="btn-shp" onclick="downloadShp('zona_banjir')">Shapefile (ZIP)</button>
+        <button class="btn-csv" onclick="downloadCsv('zona_banjir')">CSV</button>
+      </div>
+    </div>
+
+    <div class="dl-card">
+      <strong>2. Area Permukiman (permukiman)</strong>
+      <p>Poligon sebaran kawasan permukiman di Kota Bandar Lampung.</p>
+      <div class="dl-btns">
+        <a class="btn-geojson" href="permukiman.geojson" download="permukiman.geojson">GeoJSON</a>
+        <button class="btn-shp" onclick="downloadShp('permukiman')">Shapefile (ZIP)</button>
+        <button class="btn-csv" onclick="downloadCsv('permukiman')">CSV</button>
+      </div>
+    </div>
+
+    <div class="dl-card">
+      <strong>3. Jaringan Sungai (sungai)</strong>
+      <p>Polyline jaringan sungai dan aliran drainase utama.</p>
+      <div class="dl-btns">
+        <a class="btn-geojson" href="sungai.geojson" download="sungai.geojson">GeoJSON</a>
+        <button class="btn-shp" onclick="downloadShp('sungai')">Shapefile (ZIP)</button>
+        <button class="btn-csv" onclick="downloadCsv('sungai')">CSV</button>
+      </div>
+    </div>
+
+    <div class="dl-card">
+      <strong>4. Batas Administrasi Kota (batas_kota)</strong>
+      <p>Poligon batas wilayah administrasi Kota Bandar Lampung.</p>
+      <div class="dl-btns">
+        <a class="btn-geojson" href="batas_kota.geojson" download="batas_kota.geojson">GeoJSON</a>
+        <button class="btn-shp" onclick="downloadShp('batas_kota')">Shapefile (ZIP)</button>
+        <button class="btn-csv" onclick="downloadCsv('batas_kota')">CSV</button>
+      </div>
+    </div>
+
+    <h3>Metadata Ringkas &amp; Atribusi</h3>
+    <div class="meta-box">
+      <ul>
+        <li><strong>Wilayah Kajian:</strong> Kota Bandar Lampung, Provinsi Lampung</li>
+        <li><strong>Sistem Referensi Koordinat:</strong> WGS 84 (EPSG:4326)</li>
+        <li><strong>Pengolahan &amp; Ekspor:</strong> PostgreSQL/PostGIS &amp; GeoServer OGC WFS</li>
+        <li><strong>Atribusi Sumber Data:</strong> Peta Rupa Bumi Indonesia (RBI) Badan Informasi Geospasial (BIG) &amp; Hasil Analisis Spasial Kerawanan Banjir Kota Bandar Lampung; Basemap &copy; Esri.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/@mapbox/shp-write@0.4.3/shpwrite.js"></script>
+  <script>
+    function togglePanel() {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    }
+
+    const map = L.map('map').setView([-5.4292, 105.2610], 12);
+    map.zoomControl.setPosition('topright');
+
+    const petaJalan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Tiles &copy; Esri'
+    }).addTo(map);
+
+    const satelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Tiles &copy; Esri'
+    });
+
+    const geoDataCache = {};
+
+    const layerZonaBanjir = L.geoJSON(null, {
+      style: f => {
+        const k = f.properties.kelas_id;
+        return {
+          fillColor: k == 3 ? '#E74C3C' : k == 2 ? '#F1C40F' : '#2ECC71',
+          color: k == 3 ? '#C0392B' : k == 2 ? '#D4AC0D' : '#27AE60',
+          weight: 0.6, fillOpacity: 0.72
+        };
+      },
+      onEachFeature: (f, layer) => {
+        layer.bindPopup(`<b>Informasi Zona Banjir</b><br>Kategori: <b>${f.properties.kategori || '-'}</b><br>Kelas ID: ${f.properties.kelas_id || '-'}`);
+      }
+    }).addTo(map);
+
+    const layerPermukiman = L.geoJSON(null, {
+      style: { fillColor: '#E67E22', color: '#D35400', weight: 0.4, fillOpacity: 0.45 }
+    });
+
+    const layerSungai = L.geoJSON(null, {
+      style: { color: '#0000FF', weight: 1.5 }
+    }).addTo(map);
+
+    const layerBatasKota = L.geoJSON(null, {
+      style: { color: '#1A252F', weight: 2, dashArray: '6, 4', fillOpacity: 0 }
+    }).addTo(map);
+
+    function loadLayer(name, targetLayer) {
+      fetch(`${name}.geojson`)
+        .then(r => r.json())
+        .then(data => {
+          geoDataCache[name] = data;
+          targetLayer.addData(data);
+        });
+    }
+
+    loadLayer('zona_banjir', layerZonaBanjir);
+    loadLayer('permukiman', layerPermukiman);
+    loadLayer('sungai', layerSungai);
+    loadLayer('batas_kota', layerBatasKota);
+
+    L.control.layers(
+      { "Peta Jalan": petaJalan, "Citra Satelit": satelit },
+      {
+        "Zona Kerawanan Banjir": layerZonaBanjir,
+        "Area Permukiman": layerPermukiman,
+        "Jaringan Sungai": layerSungai,
+        "Batas Kota Bandar Lampung": layerBatasKota
+      },
+      { collapsed: false }
+    ).addTo(map);
+
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = `
+        <h4>Legenda Peta</h4>
+        <div><i style="background:#2ECC71"></i> Kerawanan Rendah</div>
+        <div><i style="background:#F1C40F"></i> Kerawanan Sedang</div>
+        <div><i style="background:#E74C3C"></i> Kerawanan Tinggi</div>
+        <hr style="margin:6px 0; border:none; border-top:1px solid #e2e8f0;">
+        <div><i style="background:#E67E22; opacity:0.5"></i> Permukiman</div>
+        <div><span class="legend-line" style="background:#0000FF"></span> Sungai</div>
+        <div><span class="legend-line" style="border-top:2px dashed #1A252F"></span> Batas Kota</div>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+
+    function downloadCsv(name) {
+      const data = geoDataCache[name];
+      if (!data || !data.features.length) return alert('Data sedang dimuat...');
+      const headers = Object.keys(data.features[0].properties);
+      const rows = [headers.join(',')];
+      data.features.forEach(f => {
+        rows.push(headers.map(h => `"${String(f.properties[h] ?? '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}.csv`;
+      a.click();
+    }
+
+    function downloadShp(name) {
+      const data = geoDataCache[name];
+      if (!data) return alert('Data sedang dimuat...');
+      shpwrite.download(data, { folder: name, types: { point: name, polygon: name, line: name } });
+    }
+  </script>
+</body>
+</html>
