@@ -75,7 +75,7 @@
       <p>Poligon klasifikasi tingkat kerawanan banjir (Rendah, Sedang, Tinggi).</p>
       <div class="dl-btns">
         <a class="btn-geojson" href="zona_banjir.geojson" download="zona_banjir.geojson">GeoJSON</a>
-        <button class="btn-shp" onclick="downloadShp('zona_banjir')">Shapefile (ZIP)</button>
+        <button class="btn-shp" onclick="downloadShp('zona_banjir', this)">Shapefile (ZIP)</button>
         <button class="btn-csv" onclick="downloadCsv('zona_banjir')">CSV</button>
       </div>
     </div>
@@ -85,7 +85,7 @@
       <p>Poligon sebaran kawasan permukiman di Kota Bandar Lampung.</p>
       <div class="dl-btns">
         <a class="btn-geojson" href="permukiman.geojson" download="permukiman.geojson">GeoJSON</a>
-        <button class="btn-shp" onclick="downloadShp('permukiman')">Shapefile (ZIP)</button>
+        <button class="btn-shp" onclick="downloadShp('permukiman', this)">Shapefile (ZIP)</button>
         <button class="btn-csv" onclick="downloadCsv('permukiman')">CSV</button>
       </div>
     </div>
@@ -95,7 +95,7 @@
       <p>Polyline jaringan sungai dan aliran drainase utama.</p>
       <div class="dl-btns">
         <a class="btn-geojson" href="sungai.geojson" download="sungai.geojson">GeoJSON</a>
-        <button class="btn-shp" onclick="downloadShp('sungai')">Shapefile (ZIP)</button>
+        <button class="btn-shp" onclick="downloadShp('sungai', this)">Shapefile (ZIP)</button>
         <button class="btn-csv" onclick="downloadCsv('sungai')">CSV</button>
       </div>
     </div>
@@ -105,7 +105,7 @@
       <p>Poligon batas wilayah administrasi Kota Bandar Lampung.</p>
       <div class="dl-btns">
         <a class="btn-geojson" href="batas_kota.geojson" download="batas_kota.geojson">GeoJSON</a>
-        <button class="btn-shp" onclick="downloadShp('batas_kota')">Shapefile (ZIP)</button>
+        <button class="btn-shp" onclick="downloadShp('batas_kota', this)">Shapefile (ZIP)</button>
         <button class="btn-csv" onclick="downloadCsv('batas_kota')">CSV</button>
       </div>
     </div>
@@ -224,18 +224,63 @@
       a.click();
     }
 
-    function downloadShp(name) {
+    function normalizeForShp(geojson) {
+      const features = [];
+      geojson.features.forEach(f => {
+        if (!f.geometry) return;
+        const props = {};
+        for (const [k, v] of Object.entries(f.properties || {})) {
+          props[k.slice(0, 10)] = v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : v);
+        }
+        const g = f.geometry;
+        if (g.type === 'MultiPolygon') {
+          g.coordinates.forEach(poly => features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: poly } }));
+        } else if (g.type === 'MultiLineString') {
+          g.coordinates.forEach(line => features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: line } }));
+        } else if (g.type === 'MultiPoint') {
+          g.coordinates.forEach(pt => features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: pt } }));
+        } else {
+          features.push({ type: 'Feature', properties: props, geometry: g });
+        }
+      });
+      return { type: 'FeatureCollection', features };
+    }
+
+    async function downloadShp(name, btn) {
       const data = geoDataCache[name];
-      if (!data) return alert('Data sedang dimuat...');
-      const b64 = shpwrite.zip(data, { folder: name, types: { point: name, polygon: name, line: name } });
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const blob = new Blob([bytes], { type: 'application/zip' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${name}.zip`;
-      a.click();
+      if (!data) return alert('Data sedang dimuat, tunggu sebentar...');
+      const origText = btn ? btn.textContent : 'Shapefile (ZIP)';
+      if (btn) { btn.textContent = 'Memproses...'; btn.disabled = true; }
+      try {
+        const cleanData = normalizeForShp(data);
+        const result = await shpwrite.zip(cleanData, {
+          folder: name,
+          types: { point: name, polygon: name, line: name }
+        });
+        let blob;
+        if (result instanceof Blob) {
+          blob = result;
+        } else if (result instanceof ArrayBuffer || ArrayBuffer.isView(result)) {
+          blob = new Blob([result], { type: 'application/zip' });
+        } else {
+          const bin = atob(result);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          blob = new Blob([bytes], { type: 'application/zip' });
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        alert('Gagal membuat Shapefile: ' + err.message);
+      } finally {
+        if (btn) { btn.textContent = origText; btn.disabled = false; }
+      }
     }
   </script>
 </body>
