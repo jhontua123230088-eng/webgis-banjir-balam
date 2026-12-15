@@ -18,52 +18,95 @@
 
     /* Header Bar */
     .topbar {
-      height: 54px;
+      min-height: 56px;
       background: #0f172a;
       color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 18px;
+      gap: 10px;
+      padding: 8px 14px;
       border-bottom: 1px solid #1e293b;
       z-index: 1001;
       position: relative;
     }
-    .topbar-title h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
-    .topbar-title p { font-size: 11px; color: #94a3b8; }
+    .topbar-title h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; line-height: 1.25; }
+    .topbar-title p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
     .btn-panel {
       background: #2563eb;
       color: #fff;
       border: none;
-      padding: 8px 14px;
+      padding: 8px 12px;
       border-radius: 6px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: background 0.2s;
     }
     .btn-panel:hover { background: #1d4ed8; }
 
     /* Map Container */
-    #map { height: calc(100vh - 54px); width: 100%; z-index: 1; }
+    #map { height: calc(100vh - 56px); width: 100%; z-index: 1; }
 
-    /* Sidebar Panel Unduh & Metadata */
+    /* Sidebar Panel Unduh & Metadata (Tertutup secara default saat web dibuka) */
     .sidebar {
       position: absolute;
-      top: 66px;
+      top: 68px;
       left: 12px;
       width: 325px;
-      max-height: calc(100vh - 82px);
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 84px);
       overflow-y: auto;
       background: #ffffff;
       border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
       padding: 14px;
-      z-index: 1000;
+      z-index: 1002;
       transition: transform 0.25s ease, opacity 0.25s ease;
     }
-    .sidebar.hidden { transform: translateX(-360px); opacity: 0; pointer-events: none; }
-    .sidebar h2 { font-size: 14px; color: #0f172a; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 6px; }
+    .sidebar.hidden {
+      transform: translateX(-360px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Header di dalam Sidebar + Tombol Close X */
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .sidebar-header h2 {
+      font-size: 14.5px;
+      color: #0f172a;
+      margin: 0;
+    }
+    .btn-close {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .btn-close:hover {
+      background: #ef4444;
+      color: #ffffff;
+      border-color: #ef4444;
+    }
 
     .layer-card {
       border: 1px solid #e2e8f0;
@@ -115,6 +158,13 @@
     .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
     .swatch { width: 15px; height: 15px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
     .line-swatch { width: 16px; height: 3px; display: inline-block; flex-shrink: 0; }
+
+    /* Penyesuaian layar kecil (HP) */
+    @media (max-width: 600px) {
+      .topbar-title h1 { font-size: 13px; }
+      .topbar-title p { font-size: 10px; }
+      .btn-panel { padding: 7px 10px; font-size: 11px; }
+    }
   </style>
 </head>
 <body>
@@ -128,9 +178,12 @@
     <button class="btn-panel" onclick="toggleSidebar()">Unduh Data &amp; Metadata</button>
   </div>
 
-  <!-- Sidebar Unduh Layer & Metadata -->
-  <div id="sidebar" class="sidebar">
-    <h2>Unduh Layer Spasial</h2>
+  <!-- Sidebar Unduh Layer & Metadata (Default diberi class "hidden" agar tidak langsung muncul) -->
+  <div id="sidebar" class="sidebar hidden">
+    <div class="sidebar-header">
+      <h2>Unduh Layer Spasial</h2>
+      <button class="btn-close" onclick="closeSidebar()" title="Tutup Jendela">&#10005;</button>
+    </div>
 
     <div class="layer-card">
       <h3>1. Zona Kerawanan Banjir (zona_banjir)</h3>
@@ -202,8 +255,12 @@
 
     esriTopo.addTo(map);
 
+    // Kontrol Buka/Tutup Jendela Unduh Data
     function toggleSidebar() {
       document.getElementById('sidebar').classList.toggle('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('hidden');
     }
 
     // Kamus kepanjangan singkatan atribut agar mudah dipahami orang awam
@@ -232,7 +289,6 @@
       const props = feature.properties || {};
       let html = "";
 
-      // Jika yang diklik adalah Zona Kerawanan Banjir, tampilkan status kerawanannya di paling atas
       if (judulLayer === "Zona Kerawanan Banjir") {
         const nilaiKelas = props.kelas_id ?? props.gridcode ?? props.DN ?? props.dn;
         let teksKategori = props.kategori || props.kelas || "";
@@ -284,7 +340,7 @@
       html += `</table>`;
 
       return `
-        <div style="min-width:255px; max-width:320px;">
+        <div style="min-width:240px; max-width:310px;">
           <div style="font-weight:700; font-size:13.5px; color:#0f172a; padding-bottom:5px; margin-bottom:6px; border-bottom:1.5px solid #cbd5e1;">
             ${judulLayer}
           </div>
@@ -298,7 +354,7 @@
       const p = feature.properties || {};
       const val = p.kelas_id ?? p.gridcode ?? p.DN ?? p.dn;
       const kat = String(p.kategori || p.kelas || "").toLowerCase();
-      let fill = "#f59e0b"; // default sedang
+      let fill = "#f59e0b";
       if (val == 1 || kat.includes("rendah")) fill = "#22c55e";
       else if (val == 2 || kat.includes("sedang")) fill = "#f59e0b";
       else if (val == 3 || kat.includes("tinggi")) fill = "#ef4444";
@@ -315,10 +371,8 @@
     const layerSungai = L.layerGroup().addTo(map);
     const layerBanjir = L.layerGroup().addTo(map);
 
-    // Muat semua file GeoJSON secara berurutan agar Zona Banjir berada di lapisan paling atas (mudah diklik)
     async function muatSemuaLayer() {
       try {
-        // 1. Batas Administrasi Kota
         const resBatas = await fetch('batas_kota.geojson');
         geojsonStore.batas_kota = await resBatas.json();
         L.geoJSON(geojsonStore.batas_kota, {
@@ -326,7 +380,6 @@
           onEachFeature: (f, l) => l.bindPopup(buatPopup("Batas Administrasi Kota", f))
         }).addTo(layerBatas);
 
-        // 2. Area Permukiman
         const resPermukiman = await fetch('permukiman.geojson');
         geojsonStore.permukiman = await resPermukiman.json();
         L.geoJSON(geojsonStore.permukiman, {
@@ -334,7 +387,6 @@
           onEachFeature: (f, l) => l.bindPopup(buatPopup("Area Permukiman", f))
         }).addTo(layerPermukiman);
 
-        // 3. Jaringan Sungai
         const resSungai = await fetch('sungai.geojson');
         geojsonStore.sungai = await resSungai.json();
         L.geoJSON(geojsonStore.sungai, {
@@ -342,21 +394,20 @@
           onEachFeature: (f, l) => l.bindPopup(buatPopup("Jaringan Sungai", f))
         }).addTo(layerSungai);
 
-        // 4. Zona Kerawanan Banjir (paling atas)
         const resBanjir = await fetch('zona_banjir.geojson');
         geojsonStore.zona_banjir = await resBanjir.json();
         L.geoJSON(geojsonStore.zona_banjir, {
           style: styleZonaBanjir,
           onEachFeature: (f, l) => l.bindPopup(buatPopup("Zona Kerawanan Banjir", f))
         }).addTo(layerBanjir);
-
       } catch (err) {
         console.error("Gagal memuat layer GeoJSON:", err);
       }
     }
     muatSemuaLayer();
 
-    // Kontrol Basemap & Layer
+    // Kontrol Basemap & Layer (tertutup otomatis di layar HP agar peta tetap luas)
+    const isMobile = window.innerWidth <= 600;
     const baseMaps = {
       "Peta Topografi": esriTopo,
       "Peta Jalan (OSM)": osm,
@@ -368,7 +419,7 @@
       "Jaringan Sungai": layerSungai,
       "Batas Kota Bandar Lampung": layerBatas
     };
-    L.control.layers(baseMaps, overlayMaps, { position: 'topright', collapsed: false }).addTo(map);
+    L.control.layers(baseMaps, overlayMaps, { position: 'topright', collapsed: isMobile }).addTo(map);
 
     // Legenda Peta di Kanan Bawah
     const legend = L.control({ position: 'bottomright' });
