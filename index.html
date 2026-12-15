@@ -1,90 +1,434 @@
-// Kamus terjemahan nama kolom atribut ke bahasa yang mudah dipahami
-const labelAtribut = {
-  // Atribut Umum & Batas Administrasi (RBI BIG)
-  objectid: "Nomor Urut Data (objectid)",
-  namobj: "Nama Objek / Wilayah (namobj)",
-  fcode: "Kode Fitur Peta BIG (fcode)",
-  metadata: "Kode Riwayat Pembuatan Data (metadata)",
-  srs_id: "Sistem Koordinat Peta / EPSG (srs_id)",
-  kdpkab: "Kode Wilayah Kabupaten/Kota (kdpkab)",
-  kdppum: "Kode Wilayah Provinsi (kdppum)",
-  luaswh: "Luas Wilayah (luaswh)",
-  remark: "Keterangan Tambahan (remark)",
-  wadmkc: "Nama Kecamatan (wadmkc)",
-  wadmkk: "Nama Kabupaten/Kota (wadmkk)",
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Peta Kerawanan Banjir — Kota Bandar Lampung</title>
 
-  // Atribut Khusus Zona Kerawanan Banjir (InaRISK)
-  kelas_id: "Kode Kelas Bahaya (kelas_id)",
-  gridcode: "Kode Kelas Bahaya (gridcode)",
-  kategori: "Tingkat Kerawanan Banjir (kategori)",
-  kelas: "Tingkat Kerawanan Banjir (kelas)",
-  keterangan: "Keterangan Risiko Banjir"
-};
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-// Fungsi pembuat isi popup otomatis sesuai layer yang diklik
-function buatPopup(judulLayer, feature) {
-  const props = feature.properties || {};
-  let barisHtml = "";
+  <!-- shp-write untuk ekspor Shapefile (.zip) di browser -->
+  <script src="https://unpkg.com/@mapbox/shp-write@0.4.3/shpwrite.js"></script>
 
-  // Jika yang diklik adalah layer Zona Kerawanan Banjir, tampilkan ringkasan tingkat bahaya di paling atas
-  if (judulLayer === "Zona Kerawanan Banjir") {
-    const nilaiKelas = props.kelas_id ?? props.gridcode ?? props.DN;
-    let teksKategori = props.kategori || props.kelas || "";
-    let warnaBadge = "#64748b";
-    let deskripsi = "Area teridentifikasi dalam kajian bahaya banjir InaRISK BNPB.";
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body, html { height: 100%; width: 100%; overflow: hidden; background: #0f172a; }
 
-    if (nilaiKelas == 1 || String(teksKategori).toLowerCase().includes("rendah")) {
-      teksKategori = teksKategori || "Kerawanan Rendah";
-      warnaBadge = "#16a34a";
-      deskripsi = "Potensi genangan relatif rendah / dangkal.";
-    } else if (nilaiKelas == 2 || String(teksKategori).toLowerCase().includes("sedang")) {
-      teksKategori = teksKategori || "Kerawanan Sedang";
-      warnaBadge = "#d97706";
-      deskripsi = "Potensi genangan menengah, perlu kewaspadaan saat hujan lebat.";
-    } else if (nilaiKelas == 3 || String(teksKategori).toLowerCase().includes("tinggi")) {
-      teksKategori = teksKategori || "Kerawanan Tinggi";
-      warnaBadge = "#dc2626";
-      deskripsi = "Zona rawan banjir tinggi, prioritas mitigasi dan kesiapsiagaan.";
+    /* Header Bar */
+    .topbar {
+      height: 54px;
+      background: #0f172a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid #1e293b;
+      z-index: 1001;
+      position: relative;
     }
-
-    barisHtml += `
-      <div style="margin-bottom:8px; padding:6px 8px; border-radius:6px; background:#f8fafc; border-left:4px solid ${warnaBadge};">
-        <div style="font-weight:bold; color:${warnaBadge}; font-size:13px;">${teksKategori}</div>
-        <div style="font-size:11.5px; color:#334155; margin-top:2px;">${deskripsi}</div>
-      </div>
-    `;
-  }
-
-  // Tampilkan seluruh atribut dengan label kepanjangan yang jelas
-  barisHtml += `<table style="width:100%; border-collapse:collapse; font-size:12px;">`;
-  for (const [kunci, nilai] of Object.entries(props)) {
-    if (nilai === null || nilai === undefined || nilai === "") continue;
-    const kunciLower = kunci.toLowerCase();
-    const labelTampil = labelAtribut[kunciLower] || `${kunci}`;
-
-    // Format khusus nilai luas agar dibulatkan 2 angka di belakang koma + satuan km²
-    let nilaiTampil = nilai;
-    if (kunciLower === "luaswh" && !isNaN(Number(nilai))) {
-      nilaiTampil = `${Number(nilai).toFixed(2)} km²`;
-    } else if (kunciLower === "srs_id" && String(nilai) === "4326") {
-      nilaiTampil = "4326 (WGS 84 / Koordinat GPS)";
+    .topbar-title h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .topbar-title p { font-size: 11px; color: #94a3b8; }
+    .btn-panel {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
     }
+    .btn-panel:hover { background: #1d4ed8; }
 
-    barisHtml += `
-      <tr style="border-bottom:1px solid #f1f5f9;">
-        <td style="padding:4px 6px 4px 0; font-weight:600; color:#334155; vertical-align:top;">${labelTampil}</td>
-        <td style="padding:4px 0; color:#0f172a; vertical-align:top;">${nilaiTampil}</td>
-      </tr>
-    `;
-  }
-  barisHtml += `</table>`;
+    /* Map Container */
+    #map { height: calc(100vh - 54px); width: 100%; z-index: 1; }
 
-  return `
-    <div style="min-width:250px; max-width:320px; font-family:system-ui, -apple-system, sans-serif;">
-      <div style="font-weight:700; font-size:13.5px; color:#0f172a; padding-bottom:5px; margin-bottom:6px; border-bottom:1.5px solid #cbd5e1;">
-        ${judulLayer}
-      </div>
-      ${barisHtml}
+    /* Sidebar Panel Unduh & Metadata */
+    .sidebar {
+      position: absolute;
+      top: 66px;
+      left: 12px;
+      width: 325px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      padding: 14px;
+      z-index: 1000;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .sidebar.hidden { transform: translateX(-360px); opacity: 0; pointer-events: none; }
+    .sidebar h2 { font-size: 14px; color: #0f172a; margin-bottom: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 6px; }
+
+    .layer-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .layer-card h3 { font-size: 12.5px; color: #0f172a; margin-bottom: 3px; }
+    .layer-card p { font-size: 11px; color: #475569; margin-bottom: 8px; line-height: 1.35; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-dl {
+      border: none;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-geojson { background: #16a34a; }
+    .btn-geojson:hover { background: #15803d; }
+    .btn-shp { background: #2563eb; }
+    .btn-shp:hover { background: #1d4ed8; }
+    .btn-csv { background: #d97706; }
+    .btn-csv:hover { background: #b45309; }
+
+    .meta-box {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1.5px solid #e2e8f0;
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .meta-box strong { color: #0f172a; }
+
+    /* Legenda Peta */
+    .legend {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 10px 12px;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+      font-size: 12px;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+    .legend h4 { font-size: 12.5px; margin-bottom: 6px; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .swatch { width: 15px; height: 15px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+    .line-swatch { width: 16px; height: 3px; display: inline-block; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="topbar">
+    <div class="topbar-title">
+      <h1>WebGIS Peta Kerawanan Banjir — Kota Bandar Lampung</h1>
+      <p>Basis Data Spasial PostGIS &amp; GeoServer (WFS/GeoJSON Cloud)</p>
     </div>
-  `;
-}
+    <button class="btn-panel" onclick="toggleSidebar()">Unduh Data &amp; Metadata</button>
+  </div>
+
+  <!-- Sidebar Unduh Layer & Metadata -->
+  <div id="sidebar" class="sidebar">
+    <h2>Unduh Layer Spasial</h2>
+
+    <div class="layer-card">
+      <h3>1. Zona Kerawanan Banjir (zona_banjir)</h3>
+      <p>Poligon klasifikasi tingkat kerawanan banjir (Rendah, Sedang, Tinggi) hasil kajian InaRISK BNPB.</p>
+      <div class="btn-group">
+        <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('zona_banjir')">GeoJSON</button>
+        <button class="btn-dl btn-shp" onclick="downloadSHP('zona_banjir')">Shapefile (ZIP)</button>
+        <button class="btn-dl btn-csv" onclick="downloadCSV('zona_banjir')">CSV</button>
+      </div>
+    </div>
+
+    <div class="layer-card">
+      <h3>2. Area Permukiman (permukiman)</h3>
+      <p>Poligon sebaran kawasan permukiman di Kota Bandar Lampung (RBI BIG 1:50.000).</p>
+      <div class="btn-group">
+        <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('permukiman')">GeoJSON</button>
+        <button class="btn-dl btn-shp" onclick="downloadSHP('permukiman')">Shapefile (ZIP)</button>
+        <button class="btn-dl btn-csv" onclick="downloadCSV('permukiman')">CSV</button>
+      </div>
+    </div>
+
+    <div class="layer-card">
+      <h3>3. Jaringan Sungai (sungai)</h3>
+      <p>Polyline jaringan sungai dan aliran drainase utama Kota Bandar Lampung (RBI BIG 1:50.000).</p>
+      <div class="btn-group">
+        <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('sungai')">GeoJSON</button>
+        <button class="btn-dl btn-shp" onclick="downloadSHP('sungai')">Shapefile (ZIP)</button>
+        <button class="btn-dl btn-csv" onclick="downloadCSV('sungai')">CSV</button>
+      </div>
+    </div>
+
+    <div class="layer-card">
+      <h3>4. Batas Administrasi Kota (batas_kota)</h3>
+      <p>Poligon batas wilayah administrasi Kota Bandar Lampung (RBI BIG 1:50.000).</p>
+      <div class="btn-group">
+        <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('batas_kota')">GeoJSON</button>
+        <button class="btn-dl btn-shp" onclick="downloadSHP('batas_kota')">Shapefile (ZIP)</button>
+        <button class="btn-dl btn-csv" onclick="downloadCSV('batas_kota')">CSV</button>
+      </div>
+    </div>
+
+    <div class="meta-box">
+      <strong>Metadata Ringkas &amp; Atribusi</strong><br />
+      • <strong>Sumber Data:</strong> RBI 1:50.000 BIG (2023) &amp; InaRISK BNPB.<br />
+      • <strong>Sistem Koordinat:</strong> WGS 84 (EPSG:4326).<br />
+      • <strong>Lisensi:</strong> Data Terbuka Publik Pemerintah.<br />
+      • <strong>Penyusun:</strong> Jhontua Runggu Matius Sitanggang (123230088) — Teknik Geomatika ITERA.
+    </div>
+  </div>
+
+  <!-- Peta -->
+  <div id="map"></div>
+
+  <script>
+    // Inisialisasi Peta di Kota Bandar Lampung
+    const map = L.map('map', { zoomControl: false }).setView([-5.4294, 105.2610], 12);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Basemap
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    });
+    const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri'
+    });
+    const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri'
+    });
+
+    esriTopo.addTo(map);
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('hidden');
+    }
+
+    // Kamus kepanjangan singkatan atribut agar mudah dipahami orang awam
+    const labelAtribut = {
+      objectid: "Nomor Urut Data (objectid)",
+      id: "ID Fitur (id)",
+      namobj: "Nama Objek / Wilayah (namobj)",
+      fcode: "Kode Fitur Peta BIG (fcode)",
+      metadata: "Kode Riwayat Pembuatan Data (metadata)",
+      srs_id: "Sistem Koordinat Peta (srs_id)",
+      kdpkab: "Kode Wilayah Kabupaten/Kota (kdpkab)",
+      kdppum: "Kode Wilayah Provinsi (kdppum)",
+      luaswh: "Luas Wilayah (luaswh)",
+      remark: "Keterangan Tambahan (remark)",
+      wadmkc: "Nama Kecamatan (wadmkc)",
+      wadmkk: "Nama Kabupaten/Kota (wadmkk)",
+      kelas_id: "Kode Kelas Bahaya (kelas_id)",
+      gridcode: "Kode Kelas Bahaya (gridcode)",
+      dn: "Nilai Kelas Raster (DN)",
+      kategori: "Tingkat Kerawanan Banjir (kategori)",
+      kelas: "Tingkat Kerawanan Banjir (kelas)"
+    };
+
+    // Fungsi pembuat popup interaktif sesuai layer yang diklik
+    function buatPopup(judulLayer, feature) {
+      const props = feature.properties || {};
+      let html = "";
+
+      // Jika yang diklik adalah Zona Kerawanan Banjir, tampilkan status kerawanannya di paling atas
+      if (judulLayer === "Zona Kerawanan Banjir") {
+        const nilaiKelas = props.kelas_id ?? props.gridcode ?? props.DN ?? props.dn;
+        let teksKategori = props.kategori || props.kelas || "";
+        let warnaBadge = "#64748b";
+        let deskripsi = "Area teridentifikasi dalam kajian bahaya banjir InaRISK BNPB.";
+
+        if (nilaiKelas == 1 || String(teksKategori).toLowerCase().includes("rendah")) {
+          teksKategori = teksKategori || "Kerawanan Banjir Rendah";
+          warnaBadge = "#16a34a";
+          deskripsi = "Potensi genangan air relatif rendah / dangkal.";
+        } else if (nilaiKelas == 2 || String(teksKategori).toLowerCase().includes("sedang")) {
+          teksKategori = teksKategori || "Kerawanan Banjir Sedang";
+          warnaBadge = "#d97706";
+          deskripsi = "Potensi genangan menengah, perlu kewaspadaan saat hujan lebat.";
+        } else if (nilaiKelas == 3 || String(teksKategori).toLowerCase().includes("tinggi")) {
+          teksKategori = teksKategori || "Kerawanan Banjir Tinggi";
+          warnaBadge = "#dc2626";
+          deskripsi = "Zona rawan banjir tinggi, prioritas mitigasi dan kesiapsiagaan.";
+        }
+
+        html += `
+          <div style="margin-bottom:8px; padding:7px 9px; border-radius:6px; background:#f8fafc; border-left:4px solid ${warnaBadge};">
+            <div style="font-weight:700; color:${warnaBadge}; font-size:13px;">${teksKategori}</div>
+            <div style="font-size:11.5px; color:#334155; margin-top:2px;">${deskripsi}</div>
+          </div>
+        `;
+      }
+
+      html += `<table style="width:100%; border-collapse:collapse; font-size:12px;">`;
+      for (const [kunci, nilai] of Object.entries(props)) {
+        if (nilai === null || nilai === undefined || nilai === "") continue;
+        const kunciLower = kunci.toLowerCase();
+        const labelTampil = labelAtribut[kunciLower] || kunci;
+
+        let nilaiTampil = nilai;
+        if (kunciLower === "luaswh" && !isNaN(Number(nilai))) {
+          nilaiTampil = `${Number(nilai).toFixed(2)} km²`;
+        } else if (kunciLower === "srs_id" && String(nilai) === "4326") {
+          nilaiTampil = "4326 (WGS 84 / Koordinat GPS)";
+        }
+
+        html += `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:4px 8px 4px 0; font-weight:600; color:#334155; vertical-align:top;">${labelTampil}</td>
+            <td style="padding:4px 0; color:#0f172a; vertical-align:top;">${nilaiTampil}</td>
+          </tr>
+        `;
+      }
+      html += `</table>`;
+
+      return `
+        <div style="min-width:255px; max-width:320px;">
+          <div style="font-weight:700; font-size:13.5px; color:#0f172a; padding-bottom:5px; margin-bottom:6px; border-bottom:1.5px solid #cbd5e1;">
+            ${judulLayer}
+          </div>
+          ${html}
+        </div>
+      `;
+    }
+
+    // Gaya simbologi Zona Kerawanan Banjir
+    function styleZonaBanjir(feature) {
+      const p = feature.properties || {};
+      const val = p.kelas_id ?? p.gridcode ?? p.DN ?? p.dn;
+      const kat = String(p.kategori || p.kelas || "").toLowerCase();
+      let fill = "#f59e0b"; // default sedang
+      if (val == 1 || kat.includes("rendah")) fill = "#22c55e";
+      else if (val == 2 || kat.includes("sedang")) fill = "#f59e0b";
+      else if (val == 3 || kat.includes("tinggi")) fill = "#ef4444";
+
+      return { color: fill, weight: 0.6, fillColor: fill, fillOpacity: 0.65 };
+    }
+
+    // Penyimpanan data GeoJSON di memori untuk fitur unduhan
+    const geojsonStore = {};
+
+    // Grup Layer
+    const layerBatas = L.layerGroup().addTo(map);
+    const layerPermukiman = L.layerGroup().addTo(map);
+    const layerSungai = L.layerGroup().addTo(map);
+    const layerBanjir = L.layerGroup().addTo(map);
+
+    // Muat semua file GeoJSON secara berurutan agar Zona Banjir berada di lapisan paling atas (mudah diklik)
+    async function muatSemuaLayer() {
+      try {
+        // 1. Batas Administrasi Kota
+        const resBatas = await fetch('batas_kota.geojson');
+        geojsonStore.batas_kota = await resBatas.json();
+        L.geoJSON(geojsonStore.batas_kota, {
+          style: { color: "#1e293b", weight: 2, dashArray: "6,4", fillColor: "#94a3b8", fillOpacity: 0.05 },
+          onEachFeature: (f, l) => l.bindPopup(buatPopup("Batas Administrasi Kota", f))
+        }).addTo(layerBatas);
+
+        // 2. Area Permukiman
+        const resPermukiman = await fetch('permukiman.geojson');
+        geojsonStore.permukiman = await resPermukiman.json();
+        L.geoJSON(geojsonStore.permukiman, {
+          style: { color: "#fb923c", weight: 0.4, fillColor: "#fdba74", fillOpacity: 0.45 },
+          onEachFeature: (f, l) => l.bindPopup(buatPopup("Area Permukiman", f))
+        }).addTo(layerPermukiman);
+
+        // 3. Jaringan Sungai
+        const resSungai = await fetch('sungai.geojson');
+        geojsonStore.sungai = await resSungai.json();
+        L.geoJSON(geojsonStore.sungai, {
+          style: { color: "#1d4ed8", weight: 1.6 },
+          onEachFeature: (f, l) => l.bindPopup(buatPopup("Jaringan Sungai", f))
+        }).addTo(layerSungai);
+
+        // 4. Zona Kerawanan Banjir (paling atas)
+        const resBanjir = await fetch('zona_banjir.geojson');
+        geojsonStore.zona_banjir = await resBanjir.json();
+        L.geoJSON(geojsonStore.zona_banjir, {
+          style: styleZonaBanjir,
+          onEachFeature: (f, l) => l.bindPopup(buatPopup("Zona Kerawanan Banjir", f))
+        }).addTo(layerBanjir);
+
+      } catch (err) {
+        console.error("Gagal memuat layer GeoJSON:", err);
+      }
+    }
+    muatSemuaLayer();
+
+    // Kontrol Basemap & Layer
+    const baseMaps = {
+      "Peta Topografi": esriTopo,
+      "Peta Jalan (OSM)": osm,
+      "Citra Satelit": esriSat
+    };
+    const overlayMaps = {
+      "Zona Kerawanan Banjir": layerBanjir,
+      "Area Permukiman": layerPermukiman,
+      "Jaringan Sungai": layerSungai,
+      "Batas Kota Bandar Lampung": layerBatas
+    };
+    L.control.layers(baseMaps, overlayMaps, { position: 'topright', collapsed: false }).addTo(map);
+
+    // Legenda Peta di Kanan Bawah
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = `
+        <h4>Legenda Peta</h4>
+        <div class="legend-item"><span class="swatch" style="background:#22c55e;"></span> Kerawanan Rendah</div>
+        <div class="legend-item"><span class="swatch" style="background:#f59e0b;"></span> Kerawanan Sedang</div>
+        <div class="legend-item"><span class="swatch" style="background:#ef4444;"></span> Kerawanan Tinggi</div>
+        <hr style="margin:6px 0; border:none; border-top:1px solid #e2e8f0;" />
+        <div class="legend-item"><span class="swatch" style="background:#fdba74; border:1px solid #fb923c;"></span> Permukiman</div>
+        <div class="legend-item"><span class="line-swatch" style="background:#1d4ed8;"></span> Sungai</div>
+        <div class="legend-item"><span class="line-swatch" style="border-top:2px dashed #1e293b;"></span> Batas Kota</div>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+
+    // Fungsi Unduh GeoJSON
+    function downloadGeoJSON(namaLayer) {
+      const data = geojsonStore[namaLayer];
+      if (!data) return alert("Data masih dimuat, silakan tunggu sebentar.");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/geo+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${namaLayer}.geojson`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Fungsi Unduh Shapefile (ZIP)
+    function downloadSHP(namaLayer) {
+      const data = geojsonStore[namaLayer];
+      if (!data) return alert("Data masih dimuat, silakan tunggu sebentar.");
+      if (typeof shpwrite !== "undefined") {
+        shpwrite.download(data, { folder: namaLayer, types: { point: namaLayer, polygon: namaLayer, line: namaLayer } });
+      } else {
+        alert("Pustaka ekspor Shapefile sedang dimuat.");
+      }
+    }
+
+    // Fungsi Unduh CSV
+    function downloadCSV(namaLayer) {
+      const data = geojsonStore[namaLayer];
+      if (!data || !data.features || !data.features.length) return alert("Data masih dimuat.");
+      const headers = Object.keys(data.features[0].properties || {});
+      const rows = data.features.map(f =>
+        headers.map(h => `"${String(f.properties[h] ?? "").replace(/"/g, '""')}"`).join(",")
+      );
+      const csvContent = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${namaLayer}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
