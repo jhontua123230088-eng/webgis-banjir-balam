@@ -116,7 +116,7 @@
         <li><strong>Wilayah Kajian:</strong> Kota Bandar Lampung, Provinsi Lampung</li>
         <li><strong>Sistem Referensi Koordinat:</strong> WGS 84 (EPSG:4326)</li>
         <li><strong>Pengolahan &amp; Ekspor:</strong> PostgreSQL/PostGIS &amp; GeoServer OGC WFS</li>
-        <li><strong>Atribusi Sumber Data:</strong> Peta Rupa Bumi Indonesia (RBI) Badan Informasi Geospasial (BIG) &amp; Hasil Analisis Spasial Kerawanan Banjir Kota Bandar Lampung; Basemap &copy; Esri.</li>
+        <li><strong>Atribusi Sumber Data:</strong> Peta Rupa Bumi Indonesia (RBI) Badan Informasi Geospasial (BIG) &amp; InaRISK BNPB; Basemap &copy; Esri.</li>
       </ul>
     </div>
   </div>
@@ -126,6 +126,16 @@
   <script>
     function togglePanel() {
       document.getElementById('info-panel').classList.toggle('hidden');
+    }
+
+    function buildAttrPopup(title, props) {
+      if (!props) return `<b>${title}</b>`;
+      const rows = Object.entries(props)
+        .filter(([k, v]) => v !== null && v !== '' && k.toLowerCase() !== 'geom')
+        .slice(0, 8)
+        .map(([k, v]) => `<tr><td style="padding:2px 6px 2px 0;color:#475569;"><b>${k}</b></td><td style="padding:2px 0;">${v}</td></tr>`)
+        .join('');
+      return `<div style="font-size:12px;"><div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid #cbd5e1;padding-bottom:2px;">${title}</div><table>${rows || '<tr><td>Tidak ada atribut</td></tr>'}</table></div>`;
     }
 
     const map = L.map('map').setView([-5.4292, 105.2610], 12);
@@ -151,20 +161,29 @@
         };
       },
       onEachFeature: (f, layer) => {
-        layer.bindPopup(`<b>Informasi Zona Banjir</b><br>Kategori: <b>${f.properties.kategori || '-'}</b><br>Kelas ID: ${f.properties.kelas_id || '-'}`);
+        layer.bindPopup(buildAttrPopup('Zona Kerawanan Banjir', f.properties));
       }
     }).addTo(map);
 
     const layerPermukiman = L.geoJSON(null, {
-      style: { fillColor: '#E67E22', color: '#D35400', weight: 0.4, fillOpacity: 0.45 }
+      style: { fillColor: '#E67E22', color: '#D35400', weight: 0.4, fillOpacity: 0.45 },
+      onEachFeature: (f, layer) => {
+        layer.bindPopup(buildAttrPopup('Area Permukiman', f.properties));
+      }
     });
 
     const layerSungai = L.geoJSON(null, {
-      style: { color: '#0000FF', weight: 1.5 }
+      style: { color: '#0000FF', weight: 1.5 },
+      onEachFeature: (f, layer) => {
+        layer.bindPopup(buildAttrPopup('Jaringan Sungai', f.properties));
+      }
     }).addTo(map);
 
     const layerBatasKota = L.geoJSON(null, {
-      style: { color: '#1A252F', weight: 2, dashArray: '6, 4', fillOpacity: 0 }
+      style: { color: '#1A252F', weight: 2, dashArray: '6, 4', fillOpacity: 0 },
+      onEachFeature: (f, layer) => {
+        layer.bindPopup(buildAttrPopup('Batas Administrasi Kota', f.properties));
+      }
     }).addTo(map);
 
     function loadLayer(name, targetLayer) {
