@@ -120,7 +120,7 @@
     .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-dl {
       border: none;
-      padding: 5px 9px;
+      padding: 5px 10px;
       border-radius: 5px;
       font-size: 11px;
       font-weight: 600;
@@ -131,8 +131,6 @@
     .btn-geojson:hover { background: #15803d; }
     .btn-shp { background: #2563eb; }
     .btn-shp:hover { background: #1d4ed8; }
-    .btn-csv { background: #d97706; }
-    .btn-csv:hover { background: #b45309; }
 
     .meta-box {
       margin-top: 10px;
@@ -191,7 +189,6 @@
       <div class="btn-group">
         <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('zona_banjir')">GeoJSON</button>
         <button class="btn-dl btn-shp" onclick="downloadSHP('zona_banjir')">Shapefile (ZIP)</button>
-        <button class="btn-dl btn-csv" onclick="downloadCSV('zona_banjir')">CSV</button>
       </div>
     </div>
 
@@ -201,7 +198,6 @@
       <div class="btn-group">
         <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('permukiman')">GeoJSON</button>
         <button class="btn-dl btn-shp" onclick="downloadSHP('permukiman')">Shapefile (ZIP)</button>
-        <button class="btn-dl btn-csv" onclick="downloadCSV('permukiman')">CSV</button>
       </div>
     </div>
 
@@ -211,7 +207,6 @@
       <div class="btn-group">
         <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('sungai')">GeoJSON</button>
         <button class="btn-dl btn-shp" onclick="downloadSHP('sungai')">Shapefile (ZIP)</button>
-        <button class="btn-dl btn-csv" onclick="downloadCSV('sungai')">CSV</button>
       </div>
     </div>
 
@@ -221,7 +216,6 @@
       <div class="btn-group">
         <button class="btn-dl btn-geojson" onclick="downloadGeoJSON('batas_kota')">GeoJSON</button>
         <button class="btn-dl btn-shp" onclick="downloadSHP('batas_kota')">Shapefile (ZIP)</button>
-        <button class="btn-dl btn-csv" onclick="downloadCSV('batas_kota')">CSV</button>
       </div>
     </div>
 
@@ -461,24 +455,6 @@
       } else {
         alert("Pustaka ekspor Shapefile sedang dimuat.");
       }
-    }
-
-    // Fungsi Unduh CSV
-    function downloadCSV(namaLayer) {
-      const data = geojsonStore[namaLayer];
-      if (!data || !data.features || !data.features.length) return alert("Data masih dimuat.");
-      const headers = Object.keys(data.features[0].properties || {});
-      const rows = data.features.map(f =>
-        headers.map(h => `"${String(f.properties[h] ?? "").replace(/"/g, '""')}"`).join(",")
-      );
-      const csvContent = [headers.join(","), ...rows].join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${namaLayer}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
     }
   </script>
 </body>
